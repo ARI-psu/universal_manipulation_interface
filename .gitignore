@@ -5,6 +5,7 @@ data_local
 data_workspace
 outputs
 wandb
+Mydata
 **/.DS_Store
 *.lprof
 

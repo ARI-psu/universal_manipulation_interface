@@ -1,0 +1,13 @@
+defaults:
+  - umi
+  - _self_
+
+name: umi_force
+
+# Position (3), rotation 6D (6), gripper width (1), desired force F_d (1).
+shape_meta:
+  action:
+    shape: [11]
+
+dataset:
+  shape_meta: ${task.shape_meta}

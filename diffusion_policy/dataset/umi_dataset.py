@@ -119,6 +119,16 @@ class UmiDataset(BaseDataset):
             key_down_sample_steps[key] = down_sample_steps
 
         # solve action
+        raw_action_width = replay_buffer['action'].shape[-1] if 'action' in replay_buffer else 7 * self.num_robot
+        if self.num_robot == 0 or raw_action_width % self.num_robot:
+            raise ValueError('Action width must match the number of robots in shape_meta.')
+        self.action_dim_per_robot = raw_action_width // self.num_robot
+        if self.action_dim_per_robot not in (7, 8):
+            raise ValueError('Expected [position, rotvec, gripper, optional F_d] per robot.')
+        expected_action_width = (self.action_dim_per_robot + 3) * self.num_robot
+        if list(shape_meta['action']['shape']) != [expected_action_width]:
+            raise ValueError(f"Model action shape must be [{expected_action_width}] for this dataset; "
+                             "use task=umi_force for force-labeled demonstrations.")
         key_horizon['action'] = shape_meta['action']['horizon']
         key_latency_steps['action'] = shape_meta['action']['latency_steps']
         key_down_sample_steps['action'] = shape_meta['action']['down_sample_steps']
@@ -221,8 +231,8 @@ class UmiDataset(BaseDataset):
         action_normalizers = list()
         for i in range(self.num_robot):
             action_normalizers.append(get_range_normalizer_from_stat(array_to_stats(data_cache['action'][..., i * dim_a: i * dim_a + 3])))              # pos
-            action_normalizers.append(get_identity_normalizer_from_stat(array_to_stats(data_cache['action'][..., i * dim_a + 3: (i + 1) * dim_a - 1]))) # rot
-            action_normalizers.append(get_range_normalizer_from_stat(array_to_stats(data_cache['action'][..., (i + 1) * dim_a - 1: (i + 1) * dim_a])))  # gripper
+            action_normalizers.append(get_identity_normalizer_from_stat(array_to_stats(data_cache['action'][..., i * dim_a + 3: i * dim_a + 9]))) # rot6d
+            action_normalizers.append(get_range_normalizer_from_stat(array_to_stats(data_cache['action'][..., i * dim_a + 9: (i + 1) * dim_a]))) # gripper and optional F_d
 
         normalizer['action'] = concatenate_normalizer(action_normalizers)
 
@@ -338,7 +348,8 @@ class UmiDataset(BaseDataset):
                 obs_dict[f'robot{robot_id}_eef_pos'],
                 obs_dict[f'robot{robot_id}_eef_rot_axis_angle']
             ], axis=-1))
-            action_mat = pose_to_mat(data['action'][...,7 * robot_id: 7 * robot_id + 6])
+            raw_action = data['action'][..., self.action_dim_per_robot * robot_id: self.action_dim_per_robot * (robot_id + 1)]
+            action_mat = pose_to_mat(raw_action[..., :6])
             
             # solve relative obs
             obs_pose_mat = convert_pose_mat_rep(
@@ -356,8 +367,7 @@ class UmiDataset(BaseDataset):
             obs_pose = mat_to_pose10d(obs_pose_mat)
             action_pose = mat_to_pose10d(action_pose_mat)
         
-            action_gripper = data['action'][..., 7 * robot_id + 6: 7 * robot_id + 7]
-            actions.append(np.concatenate([action_pose, action_gripper], axis=-1))
+            actions.append(np.concatenate([action_pose, raw_action[..., 6:]], axis=-1))
 
             # generate data
             obs_dict[f'robot{robot_id}_eef_pos'] = obs_pose[:,:3]

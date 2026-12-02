@@ -1,18 +1,18 @@
 #!/bin/bash
 #SBATCH --account=open
-#SBATCH --job-name=umi_train
+#SBATCH --job-name=umi_force_train
 #SBATCH --partition=standard
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
-#SBATCH --time=20:00:00
+#SBATCH --time=16:00:00
 #SBATCH --gres=gpu:a100:1
 #SBATCH --output=%x.%j.out
 
 # load whatever your environment needs
 module load anaconda
-conda activate umi_force_train
+conda activate umi_train
 
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH"
 
